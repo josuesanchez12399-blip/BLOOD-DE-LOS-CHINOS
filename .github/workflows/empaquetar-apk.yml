@@ -1,4 +1,4 @@
-name: Convertir ZIP a APK Firmado
+name: Compilar Web a APK con Capacitor
 
 on:
   workflow_dispatch:
@@ -13,30 +13,50 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Java
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Preparar, alinear y firmar APK
+      - name: Extraer proyecto web
         run: |
-          mkdir temp_apk
-          unzip -q "strike-temuliano (1).zip" -d temp_apk
-          cd temp_apk
-          zip -r -0 ../sin_alinear.apk .
-          cd ..
+          mkdir web_app
+          unzip -q "strike-temuliano (1).zip" -d web_app
 
-          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
+      - name: Instalar dependencias, compilar web y crear APK
+        working-directory: ./web_app
+        run: |
+          # Instalar dependencias del proyecto web
+          npm install
 
-          $BUILD_TOOLS/zipalign -p -f -v 4 sin_alinear.apk alineado.apk
+          # Compilar la web (crea la carpeta dist o build)
+          npm run build
 
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          # Detectar automáticamente si se creó 'dist' o 'build'
+          WEB_DIR="dist"
+          if [ ! -d "dist" ] && [ -d "build" ]; then
+            WEB_DIR="build"
+          fi
 
-          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out app-final.apk alineado.apk
+          # Instalar Capacitor y generar el proyecto Android
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Strike Temuliano" "com.blood.striketemuliano" --web-dir=$WEB_DIR
+          npx cap add android
+          npx cap sync android
+
+          # Compilar el APK listo para instalar (Debug ya viene firmado)
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Subir APK listo para instalar
         uses: actions/upload-artifact@v4
         with:
           name: APK-Listo
-          path: app-final.apk
+          path: web_app/android/app/build/outputs/apk/debug/app-debug.apk
