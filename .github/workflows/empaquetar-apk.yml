@@ -1,0 +1,42 @@
+name: Convertir ZIP a APK Firmado
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Preparar, alinear y firmar APK
+        run: |
+          mkdir temp_apk
+          unzip -q "strike-temuliano (1).zip" -d temp_apk
+          cd temp_apk
+          zip -r -0 ../sin_alinear.apk .
+          cd ..
+
+          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
+
+          $BUILD_TOOLS/zipalign -p -f -v 4 sin_alinear.apk alineado.apk
+
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out app-final.apk alineado.apk
+
+      - name: Subir APK listo para instalar
+        uses: actions/upload-artifact@v4
+        with:
+          name: APK-Listo
+          path: app-final.apk
