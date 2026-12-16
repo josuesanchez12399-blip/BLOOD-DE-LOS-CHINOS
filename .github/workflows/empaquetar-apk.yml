@@ -32,8 +32,8 @@ jobs:
       - name: Instalar dependencias, compilar web y crear APK
         working-directory: ./web_app
         run: |
-          # Instalar dependencias del proyecto web
-          npm install
+          # Instalar dependencias ignorando conflictos estrictos de versiones
+          npm install --legacy-peer-deps
 
           # Compilar la web (crea la carpeta dist o build)
           npm run build
@@ -45,12 +45,13 @@ jobs:
           fi
 
           # Instalar Capacitor y generar el proyecto Android
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
+          rm -rf android capacitor.config.*
           npx cap init "Strike Temuliano" "com.blood.striketemuliano" --web-dir=$WEB_DIR
           npx cap add android
           npx cap sync android
 
-          # Compilar el APK listo para instalar (Debug ya viene firmado)
+          # Compilar el APK listo para instalar
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
